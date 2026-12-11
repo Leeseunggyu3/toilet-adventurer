@@ -13,7 +13,9 @@
 - [x] 진짜 광고 켜기 (2026-12-09)
 - [x] 🎉 플레이 스토어 정식 출시 (2026-12-11): https://play.google.com/store/apps/details?id=com.toiletadventure.app
 - [x] 승인 후: 진짜 광고를 켠 AAB (`config.js`의 `ADMOB.TESTING` → false. 내 광고를 내가 누르지 않기) → 프로덕션에 올리기 → 공식 출시
-- [ ] 출시 후: 애드몹에서 앱을 플레이 스토어 등록정보와 연결
+- [x] 애드몹에서 앱을 플레이 스토어와 연결 (2026-12-11)
+- [x] app-ads.txt: Leeseunggyu3.github.io 저장소에 올림 (2026-12-11)
+- [ ] 애드몹 앱 인증 통과 확인 ("업데이트 확인", 최대 하루). 도메인을 사면 app-ads.txt를 새 도메인 루트로 옮기기
 
 ## 테스트 기간에 내가 할 것 (사원이 시키면)
 - [ ] 스토어 등록정보 영어·일본어 번역 추가 안내 (`store/listing.md`, en-/ja- 이미지)
