@@ -94,7 +94,17 @@ a { color: inherit; text-decoration: none; }
 .tmark.user { background: #e8541a; }
 .tmark.target { background: #ff3b3b; animation: bounce .6s infinite alternate; }
 @keyframes bounce { to { transform: rotate(-45deg) translate(-4px, -4px); } }
-.me { width: 18px; height: 18px; border-radius: 50%; background: #2b7cff; border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(43,124,255,.25); }
+.me-wrap { position: relative; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.me-cone { display: none; position: absolute; inset: 0; background: conic-gradient(from -30deg, rgba(43,124,255,.45) 0deg 60deg, transparent 60deg 360deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 0 31px, transparent 32px); mask: radial-gradient(circle, #000 0 31px, transparent 32px); transition: transform .15s linear; }
+.me-wrap .me { position: relative; }
+.aim { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 4px; }
+.aim .arrow { display: inline-flex; font-size: 34px; line-height: 1; color: #ff3b3b; transition: transform .2s linear; transform-origin: 50% 50%; }
+.aim b { font-size: 17px; }
+.aim.small { justify-content: flex-start; margin-top: 4px; }
+.aim.small .arrow { font-size: 20px; }
+.aim.small b { font-size: 13.5px; }
+.aim.hidden { display: none; }
+.me { height: 18px; border-radius: 50%; background: #2b7cff; border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(43,124,255,.25); }
 .leaflet-control-zoom { display: none; }
 
 /* 변기 레벨 */

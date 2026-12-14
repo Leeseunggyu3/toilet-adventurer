@@ -121,6 +121,21 @@ try {
   const seen = new Set([first]); for (let i = 0; i < 3; i++) { await page.click('#sosNext'); seen.add(await page.innerText('#sosName')); }
   check('변기탐지: 2명 이상 신고된 변기는 후보에서 제외', !seen.has('신고된 화장실'), [...seen].join(', '));
   check('변기탐지: 길찾기 링크 3종 생성', (await page.getAttribute('#sosKakao', 'href') || '').includes('map.kakao.com') && (await page.getAttribute('#sosGoogle', 'href') || '').includes('google.com/maps'));
+  // 방향: 나침반이 없으면 동서남북, 나침반 신호가 오면 "내가 보는 방향 기준" + 내 위치에 방향 부채꼴
+  const COMPASS8 = ['북쪽', '북동쪽', '동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽'], SIDES8 = ['앞쪽', '오른쪽 앞', '오른쪽', '오른쪽 뒤', '뒤쪽', '왼쪽 뒤', '왼쪽', '왼쪽 앞'];
+  check('방향: 나침반 전에는 동서남북으로 안내', COMPASS8.includes(await page.innerText('#sosDir')), await page.innerText('#sosDir'));
+  const aimInfo = async () => page.evaluate(() => {
+    const ex = document.querySelector('#sosArrow').style.transform, cone = document.querySelector('.me-cone');
+    return { arrow: +((ex.match(/rotate\(([-\d.]+)deg\)/) || [])[1]), cone: cone ? cone.style.display + '|' + cone.style.transform : 'none' };
+  });
+  const before = await aimInfo();
+  await page.evaluate(() => { for (const n of ['deviceorientationabsolute', 'deviceorientation']) window.dispatchEvent(Object.assign(new Event(n), { alpha: 90, beta: 0, gamma: 0, absolute: true })); });
+  await page.waitForTimeout(300);
+  const after = await aimInfo(), word = await page.innerText('#sosDir');
+  check('방향: 나침반 신호가 오면 내가 보는 쪽 기준으로 바뀜', SIDES8.includes(word), word);
+  check('방향: 내 위치에 바라보는 방향 부채꼴 (서쪽을 볼 때 270도)', after.cone.startsWith('block|') && /rotate\(270(\.0+)?deg\)/.test(after.cone), after.cone);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  check('방향: 화살표 = 목적지 방위 − 내가 보는 방향', Math.abs((((before.arrow - 270 - after.arrow) % 360) + 540) % 360 - 180) < 1, JSON.stringify([before.arrow, after.arrow]));
   await page.click('#sosClose');
 
   await page.evaluate(() => document.querySelectorAll('.tmark')[0].click()); await page.waitForTimeout(500);

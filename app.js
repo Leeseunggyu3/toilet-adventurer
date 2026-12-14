@@ -19,6 +19,8 @@
   // ===== 유틸 =====
   const dist = (a, b, c, d) => { const R = 6371000, p = Math.PI / 180, dl = (c - a) * p, dn = (d - b) * p; const h = Math.sin(dl / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
   const fmtD = m => m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
+  // 북쪽에서 시계 방향으로 잰 방위(도): 나 → 목적지
+  const bearing = (a, b, c, d) => { const p = Math.PI / 180, y = Math.sin((d - b) * p) * Math.cos(c * p), x = Math.cos(a * p) * Math.sin(c * p) - Math.sin(a * p) * Math.cos(c * p) * Math.cos((d - b) * p); return (Math.atan2(y, x) / p + 360) % 360; };
   const walkMin = m => Math.max(1, Math.round(m / 75));
   const enc = encodeURIComponent;
 
@@ -184,10 +186,65 @@
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 10000 });
   }
   function drawMe(acc) {
-    if (!meMarker) { meMarker = L.marker(me, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000 }).addTo(map); meAcc = L.circle(me, { radius: acc || 30, color: '#2b7cff', weight: 1, fillOpacity: .08 }).addTo(map); }
+    if (!meMarker) { meMarker = L.marker(me, { icon: L.divIcon({ className: '', html: '<div class="me-wrap"><div class="me-cone"></div><div class="me"></div></div>', iconSize: [64, 64], iconAnchor: [32, 32] }), zIndexOffset: 1000 }).addTo(map); meAcc = L.circle(me, { radius: acc || 30, color: '#2b7cff', weight: 1, fillOpacity: .08 }).addTo(map); }
     else { meMarker.setLatLng(me); meAcc.setLatLng(me).setRadius(acc || 30); }
+    paintHeading();
   }
-  if (navigator.geolocation) navigator.geolocation.watchPosition(p => { me = [p.coords.latitude, p.coords.longitude]; drawMe(p.coords.accuracy); }, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+  if (navigator.geolocation) navigator.geolocation.watchPosition(p => { const prev = me; me = [p.coords.latitude, p.coords.longitude]; gpsHeading(p.coords, prev); drawMe(p.coords.accuracy); liveTarget(); }, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+
+  // ===== 내가 바라보는 방향 (나침반) =====
+  // 휴대폰 나침반이 있으면 바로, 없으면 걸어가는 방향(GPS)으로. 걷기 전에도 어느 쪽을 보는지 알 수 있게
+  let heading = null, hdgSrc = null, hdgAt = 0, hdgRaf = 0;
+  const screenAngle = () => (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0);
+  function setHeading(h, src) {
+    if (!(h >= 0 && h < 360.001)) return;
+    if (src === 'gps' && hdgSrc === 'compass' && Date.now() - hdgAt < 3000) return;  // 나침반이 살아 있으면 나침반 우선
+    if (heading == null || hdgSrc !== src) heading = h;
+    else { const dlt = ((h - heading + 540) % 360) - 180; heading = (heading + dlt * 0.25 + 360) % 360; }  // 흔들림 줄이기
+    hdgSrc = src; hdgAt = Date.now();
+    if (!hdgRaf) hdgRaf = requestAnimationFrame(() => { hdgRaf = 0; paintHeading(); liveTarget(true); });
+  }
+  function onOrient(e) {
+    if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) return setHeading((e.webkitCompassHeading + screenAngle()) % 360, 'compass');  // 아이폰
+    if (e.absolute && typeof e.alpha === 'number') setHeading((360 - e.alpha + screenAngle()) % 360, 'compass');  // 안드로이드
+  }
+  if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', onOrient);
+  else window.addEventListener('deviceorientation', onOrient);
+  let orientAsked = false;
+  function askOrient() {  // 아이폰은 버튼을 누를 때 한 번 허락을 받아야 나침반을 쓸 수 있다
+    if (orientAsked) return; orientAsked = true;
+    try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) {}
+  }
+  function gpsHeading(c, prev) {
+    if (typeof c.heading === 'number' && !isNaN(c.heading) && (c.speed || 0) > 0.6) return setHeading(c.heading, 'gps');
+    if (prev && dist(prev[0], prev[1], me[0], me[1]) > 8 && (c.accuracy || 99) < 30) setHeading(bearing(prev[0], prev[1], me[0], me[1]), 'gps');
+  }
+  function paintHeading() {
+    const cone = meMarker && meMarker.getElement() && meMarker.getElement().querySelector('.me-cone');
+    if (!cone) return;
+    const live = heading != null && Date.now() - hdgAt < 15000;
+    cone.style.display = live ? 'block' : 'none';
+    if (live) cone.style.transform = `rotate(${heading}deg)`;
+  }
+  // 목적지 화살표: 나침반이 있으면 "내가 보는 방향 기준", 없으면 동서남북으로
+  const SIDES = ['앞쪽', '오른쪽 앞', '오른쪽', '오른쪽 뒤', '뒤쪽', '왼쪽 뒤', '왼쪽', '왼쪽 앞'];
+  const COMPASS = ['북쪽', '북동쪽', '동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽'];
+  function aim(t, arrowId, wordId) {
+    const a = $(arrowId), w = $(wordId); if (!a || !t || !me) return;
+    const b = bearing(me[0], me[1], t.lat, t.lng), live = heading != null && Date.now() - hdgAt < 15000;
+    const rel = live ? (b - heading + 360) % 360 : b;
+    a.style.transform = `rotate(${rel}deg)`; a.classList.toggle('north', !live);
+    w.textContent = (live ? SIDES : COMPASS)[Math.round(rel / 45) % 8];
+  }
+  // 걸어가는 동안 변기탐지·상세 창의 거리와 화살표를 계속 새로 고친다
+  function liveTarget(onlyArrow) {
+    if (!me || !sel) return;
+    if (!$('sos').classList.contains('hidden')) {
+      aim(sel, 'sosArrow', 'sosDir');
+      if (!onlyArrow) { const d = dist(me[0], me[1], sel.lat, sel.lng); $('sosDist').textContent = `${fmtD(d)} · ${walkMin(d)}분`; if (routeLine) routeLine.setLatLngs([me, [sel.lat, sel.lng]]); }
+    } else if (!$('sheet').classList.contains('hidden')) aim(sel, 'shArrow', 'shDir');
+  }
+  setInterval(() => { paintHeading(); liveTarget(true); }, 4000);  // 나침반이 멈추면 화살표를 동서남북 모드로
   map.on('moveend', () => { const c = map.getCenter(); if (map.getZoom() >= 14) loadAround(c.lat, c.lng); });
 
   // ===== 길찾기 링크 =====
@@ -205,6 +262,7 @@
     $('shMeta').textContent = [d != null ? `${fmtD(d)} · 도보 ${walkMin(d)}분` : '', describe(t)].filter(Boolean).join(' · ');
     renderStatus(t); renderFlagNote(t); loadPhotos(t);
     navLinks(t, 'navKakao', 'navNaver', 'navGoogle');
+    $('shAim').classList.toggle('hidden', !me); aim(t, 'shArrow', 'shDir');
     const vb = $('verifyBtn'); vb.disabled = !Store.canVerify(t.id);
     vb.textContent = vb.disabled ? '✅ 오늘 이미 인증했어요' : `✅ 도착 인증 (${50 + rb('range')}m 이내) +30💰`;
     document.querySelectorAll('.reports button').forEach(b => { const f = Store.fresh(t.id, b.dataset.k, 12); b.classList.toggle('done', f !== null && String(f) === b.dataset.v); });
@@ -325,6 +383,7 @@
 
   // ===== 변기탐지 =====
   $('sosBtn').onclick = () => {
+    askOrient();
     if (!me) { toast('내 위치를 찾는 중…'); locate(true); return; }
     sosList = [...toilets.values()].filter(t => !t.flagged && Store.fresh(t.id, 'open', 6) !== 0)
       .map(t => ({ t, d: dist(me[0], me[1], t.lat, t.lng) })).sort((a, b) => a.d - b.d).slice(0, 5).map(x => x.t);
@@ -339,9 +398,12 @@
     $('sosDist').textContent = `${fmtD(d)} · ${walkMin(d)}분`;
     $('sosName').textContent = t.name; $('sosMeta').textContent = describe(t) || '정보 없음 — 도착하면 상태 보고 부탁!';
     navLinks(t, 'sosKakao', 'sosNaver', 'sosGoogle');
+    aim(t, 'sosArrow', 'sosDir');
     if (routeLine) routeLine.remove();
     routeLine = L.polyline([me, [t.lat, t.lng]], { color: '#ff3b3b', weight: 4, dashArray: '8 8' }).addTo(map);
-    map.fitBounds(routeLine.getBounds(), { padding: [60, 60], maxZoom: 17 });
+    // 아래 창에 가리지 않게: 창 높이만큼 아래 여백을 두고 나와 화장실을 함께 보여준다
+    const ph = $('sos').offsetHeight || 0;
+    map.fitBounds(routeLine.getBounds(), { paddingTopLeft: [50, 90], paddingBottomRight: [50, Math.min(ph + 40, innerHeight * 0.75)], maxZoom: 17 });
     restyle();
   }
   $('sosNext').onclick = () => { sosIdx = (sosIdx + 1) % sosList.length; showSos(); };
@@ -384,7 +446,7 @@
     if (n === 3) reward(60, '일일 퀘스트 완료 (3회 보고)!');
   }
 
-  $('locBtn').onclick = () => locate(false);
+  $('locBtn').onclick = () => { askOrient(); locate(false); };
 
   // ===== 서버 공유: 상태 보고 · 신고 · 사용자 등록 화장실 =====
   let syncBusy = false, lastSync = 0, syncAgain = false;

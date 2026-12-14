@@ -621,6 +621,70 @@ window.GHC_DICT = {
 "Today's ad bonuses done · Come back tomorrow",
 "今日の広告ボーナスは終了 · また明日"
 ],
+"앞쪽": [
+"Ahead",
+"前方"
+],
+"오른쪽 앞": [
+"Ahead right",
+"右前"
+],
+"오른쪽": [
+"To the right",
+"右"
+],
+"오른쪽 뒤": [
+"Behind right",
+"右後ろ"
+],
+"뒤쪽": [
+"Behind you",
+"後ろ"
+],
+"왼쪽 뒤": [
+"Behind left",
+"左後ろ"
+],
+"왼쪽": [
+"To the left",
+"左"
+],
+"왼쪽 앞": [
+"Ahead left",
+"左前"
+],
+"북쪽": [
+"North",
+"北"
+],
+"북동쪽": [
+"Northeast",
+"北東"
+],
+"동쪽": [
+"East",
+"東"
+],
+"남동쪽": [
+"Southeast",
+"南東"
+],
+"남쪽": [
+"South",
+"南"
+],
+"남서쪽": [
+"Southwest",
+"南西"
+],
+"서쪽": [
+"West",
+"西"
+],
+"북서쪽": [
+"Northwest",
+"北西"
+],
 "🗑 계정·데이터 삭제": [
 "🗑 Delete account & data",
 "🗑 アカウント・データを削除"
