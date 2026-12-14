@@ -184,6 +184,7 @@ try {
   check('도움말: 사용법 탭 표시', await page.isVisible('#htab-guide'));
   await page.click('.htab[data-htab=fb]'); await page.fill('#fbText', '자동 점검 의견'); await page.click('#fbSend'); await page.waitForTimeout(500);
   check('의견 보내기가 서버로 전송됨', db.feedback.length === 1 && db.feedback[0].text === '자동 점검 의견');
+  check('의견: 버전 · 웹/안드로이드 · 언어가 함께 기록', / · web · ko$/.test(db.feedback[0].version || ''), db.feedback[0].version);
 
   // ---- 칭호 · 스티커 · 프로필 조회 ----
   await page.click('#helpClose'); await page.click('#profBtn'); await page.waitForTimeout(500);

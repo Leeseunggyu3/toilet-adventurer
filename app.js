@@ -1045,7 +1045,9 @@
   $('fbSend').onclick = async () => {
     const text = $('fbText').value.trim(); if (text.length < 3) return toast('내용을 조금만 더 적어주세요');
     $('fbSend').disabled = true;
-    try { await B.postFeedback(text, VERSION); $('fbText').value = ''; toast('🙏 의견 고마워요! 개발자에게 전달됐어요', 3000); }
+    // 어디서 온 의견인지 한눈에: "버전 · 웹/안드로이드 · 언어"
+    const where = `${VERSION} · ${NATIVE ? 'android' : 'web'} · ${(window.I18N && I18N.lang) || 'ko'}`;
+    try { await B.postFeedback(text, where); $('fbText').value = ''; toast('🙏 의견 고마워요! 개발자에게 전달됐어요', 3000); }
     catch (e) { toast('전송 실패: ' + String(e.message || e).slice(0, 120), 7000); }
     $('fbSend').disabled = false;
   };
